@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 interface Commitment {
   id: string;
@@ -14,15 +14,23 @@ interface Commitment {
   created_at: string;
 }
 
+interface PaperclipConfig {
+  configured: boolean;
+  boardUrl: string;
+  companyId: string | null;
+}
+
+const POLL_INTERVAL_MS = 30_000;
+
 export function TaskInbox() {
   const [commitments, setCommitments] = useState<Commitment[]>([]);
   const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+  const [paperclipConfig, setPaperclipConfig] = useState<PaperclipConfig | null>(null);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const pollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  useEffect(() => {
-    fetchCommitments();
-  }, []);
-
-  async function fetchCommitments() {
+  const fetchCommitments = useCallback(async () => {
     try {
       const res = await fetch("/api/commitments?status=active");
       if (res.ok) {
@@ -33,15 +41,140 @@ export function TaskInbox() {
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  const syncPaperclip = useCallback(async () => {
+    setSyncing(true);
+    try {
+      await fetch("/api/paperclip/sync", { method: "POST" });
+      await fetchCommitments();
+    } catch {
+      // Sync failed silently
+    } finally {
+      setSyncing(false);
+    }
+  }, [fetchCommitments]);
+
+  useEffect(() => {
+    // Load config
+    fetch("/api/paperclip/config")
+      .then((r) => r.ok ? r.json() : null)
+      .then((c) => c && setPaperclipConfig(c))
+      .catch(() => {});
+
+    // Initial sync + fetch
+    syncPaperclip();
+
+    // Poll every 30 seconds
+    pollTimer.current = setInterval(() => {
+      syncPaperclip();
+    }, POLL_INTERVAL_MS);
+
+    return () => {
+      if (pollTimer.current) clearInterval(pollTimer.current);
+    };
+  }, [syncPaperclip]);
+
+  async function markComplete(commitment: Commitment) {
+    if (commitment.source_type === "paperclip") {
+      await fetch(`/api/paperclip/complete/${commitment.id}`, { method: "POST" });
+    } else {
+      await fetch(`/api/commitments/${commitment.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "completed" }),
+      });
+    }
+    await fetchCommitments();
   }
 
-  const committed = commitments.filter((c) => c.commitment_type === "committed");
+  async function classify(id: string, type: "committed" | "aspirational") {
+    await fetch(`/api/commitments/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ commitment_type: type }),
+    });
+    await fetchCommitments();
+  }
+
+  function handleDragStart(id: string) {
+    setDraggedId(id);
+  }
+
+  function handleDragOver(e: React.DragEvent) {
+    e.preventDefault();
+  }
+
+  async function handleDrop(targetId: string) {
+    if (!draggedId || draggedId === targetId) {
+      setDraggedId(null);
+      return;
+    }
+
+    const committedItems = commitments
+      .filter((c) => c.commitment_type === "committed")
+      .sort((a, b) => a.sort_order - b.sort_order);
+
+    const fromIdx = committedItems.findIndex((c) => c.id === draggedId);
+    const toIdx = committedItems.findIndex((c) => c.id === targetId);
+
+    if (fromIdx === -1 || toIdx === -1) {
+      setDraggedId(null);
+      return;
+    }
+
+    const reordered = [...committedItems];
+    const [moved] = reordered.splice(fromIdx, 1);
+    reordered.splice(toIdx, 0, moved);
+
+    const orders = reordered.map((c, i) => ({ id: c.id, sort_order: i }));
+
+    // Optimistic update
+    setCommitments((prev) => {
+      const nonCommitted = prev.filter((c) => c.commitment_type !== "committed");
+      const updated = reordered.map((c, i) => ({ ...c, sort_order: i }));
+      return [...updated, ...nonCommitted];
+    });
+
+    setDraggedId(null);
+
+    await fetch("/api/commitments/reorder", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orders }),
+    });
+  }
+
+  function deepLink(commitment: Commitment): string | null {
+    if (commitment.source_type !== "paperclip" || !commitment.source_id || !paperclipConfig?.boardUrl) {
+      return null;
+    }
+    // We don't have the identifier cached, so link by ID
+    return `${paperclipConfig.boardUrl}/issues/${commitment.source_id}`;
+  }
+
+  const committed = commitments
+    .filter((c) => c.commitment_type === "committed")
+    .sort((a, b) => a.sort_order - b.sort_order);
   const aspirational = commitments.filter((c) => c.commitment_type === "aspirational");
   const uncommitted = commitments.filter((c) => c.commitment_type === "uncommitted");
 
   return (
     <div className="rounded-lg border bg-white p-4">
-      <h2 className="mb-3 text-lg font-semibold text-gray-900">Task Inbox</h2>
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="text-lg font-semibold text-gray-900">Task Inbox</h2>
+        <div className="flex items-center gap-2">
+          {syncing && <span className="text-xs text-gray-400">syncing...</span>}
+          <button
+            onClick={syncPaperclip}
+            disabled={syncing}
+            className="rounded px-2 py-1 text-xs text-gray-500 hover:bg-gray-100 disabled:opacity-50"
+            title="Sync Paperclip tasks"
+          >
+            ↻
+          </button>
+        </div>
+      </div>
 
       {loading ? (
         <p className="py-8 text-center text-sm text-gray-400">Loading tasks...</p>
@@ -55,30 +188,59 @@ export function TaskInbox() {
         <div className="space-y-4">
           {committed.length > 0 && (
             <section>
-              <h3 className="mb-2 text-sm font-medium text-green-700">Committed Today</h3>
+              <h3 className="mb-2 text-sm font-medium text-green-700">
+                Committed Today ({committed.length})
+              </h3>
               <ul className="space-y-1">
                 {committed.map((c) => (
-                  <TaskItem key={c.id} commitment={c} onRefresh={fetchCommitments} />
+                  <TaskItem
+                    key={c.id}
+                    commitment={c}
+                    onComplete={markComplete}
+                    onClassify={classify}
+                    deepLink={deepLink(c)}
+                    draggable
+                    onDragStart={() => handleDragStart(c.id)}
+                    onDragOver={handleDragOver}
+                    onDrop={() => handleDrop(c.id)}
+                    isDragging={draggedId === c.id}
+                  />
                 ))}
               </ul>
             </section>
           )}
           {aspirational.length > 0 && (
             <section>
-              <h3 className="mb-2 text-sm font-medium text-blue-700">Aspirational</h3>
+              <h3 className="mb-2 text-sm font-medium text-blue-700">
+                Aspirational ({aspirational.length})
+              </h3>
               <ul className="space-y-1">
                 {aspirational.map((c) => (
-                  <TaskItem key={c.id} commitment={c} onRefresh={fetchCommitments} />
+                  <TaskItem
+                    key={c.id}
+                    commitment={c}
+                    onComplete={markComplete}
+                    onClassify={classify}
+                    deepLink={deepLink(c)}
+                  />
                 ))}
               </ul>
             </section>
           )}
           {uncommitted.length > 0 && (
             <section>
-              <h3 className="mb-2 text-sm font-medium text-gray-500">Triage</h3>
+              <h3 className="mb-2 text-sm font-medium text-gray-500">
+                Triage ({uncommitted.length})
+              </h3>
               <ul className="space-y-1">
                 {uncommitted.map((c) => (
-                  <TaskItem key={c.id} commitment={c} onRefresh={fetchCommitments} />
+                  <TaskItem
+                    key={c.id}
+                    commitment={c}
+                    onComplete={markComplete}
+                    onClassify={classify}
+                    deepLink={deepLink(c)}
+                  />
                 ))}
               </ul>
             </section>
@@ -89,40 +251,88 @@ export function TaskInbox() {
   );
 }
 
-function TaskItem({ commitment, onRefresh }: { commitment: Commitment; onRefresh: () => void }) {
-  async function markComplete() {
-    await fetch(`/api/commitments/${commitment.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: "completed" }),
-    });
-    onRefresh();
-  }
-
-  async function classify(type: "committed" | "aspirational") {
-    await fetch(`/api/commitments/${commitment.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ commitment_type: type }),
-    });
-    onRefresh();
-  }
+function TaskItem({
+  commitment,
+  onComplete,
+  onClassify,
+  deepLink,
+  draggable,
+  onDragStart,
+  onDragOver,
+  onDrop,
+  isDragging,
+}: {
+  commitment: Commitment;
+  onComplete: (c: Commitment) => void;
+  onClassify: (id: string, type: "committed" | "aspirational") => void;
+  deepLink: string | null;
+  draggable?: boolean;
+  onDragStart?: () => void;
+  onDragOver?: (e: React.DragEvent) => void;
+  onDrop?: () => void;
+  isDragging?: boolean;
+}) {
+  const priorityColors: Record<number, string> = {
+    4: "border-l-red-500",
+    3: "border-l-orange-400",
+    2: "border-l-yellow-400",
+    1: "border-l-blue-300",
+    0: "border-l-transparent",
+  };
 
   return (
-    <li className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-gray-50">
-      <button onClick={markComplete} className="flex-shrink-0 text-gray-300 hover:text-green-500" title="Complete">
+    <li
+      className={`flex items-center gap-2 rounded-md border-l-2 px-2 py-1.5 hover:bg-gray-50 ${
+        priorityColors[commitment.priority] ?? "border-l-transparent"
+      } ${isDragging ? "opacity-50" : ""} ${draggable ? "cursor-grab" : ""}`}
+      draggable={draggable}
+      onDragStart={onDragStart}
+      onDragOver={onDragOver}
+      onDrop={onDrop}
+    >
+      {draggable && (
+        <span className="flex-shrink-0 text-xs text-gray-300 select-none" title="Drag to reorder">
+          ⠿
+        </span>
+      )}
+      <button
+        onClick={() => onComplete(commitment)}
+        className="flex-shrink-0 text-gray-300 hover:text-green-500"
+        title="Complete"
+      >
         ○
       </button>
-      <span className="flex-1 text-sm text-gray-800">{commitment.title}</span>
+      <span className="flex-1 text-sm text-gray-800">
+        {deepLink ? (
+          <a
+            href={deepLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-blue-600 hover:underline"
+          >
+            {commitment.title}
+          </a>
+        ) : (
+          commitment.title
+        )}
+      </span>
       {commitment.source_type !== "manual" && (
-        <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500">{commitment.source_type}</span>
+        <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500">
+          {commitment.source_type}
+        </span>
       )}
       {commitment.commitment_type === "uncommitted" && (
         <div className="flex gap-1">
-          <button onClick={() => classify("committed")} className="text-xs text-green-600 hover:underline">
+          <button
+            onClick={() => onClassify(commitment.id, "committed")}
+            className="text-xs text-green-600 hover:underline"
+          >
             commit
           </button>
-          <button onClick={() => classify("aspirational")} className="text-xs text-blue-600 hover:underline">
+          <button
+            onClick={() => onClassify(commitment.id, "aspirational")}
+            className="text-xs text-blue-600 hover:underline"
+          >
             aspire
           </button>
         </div>

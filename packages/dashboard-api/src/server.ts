@@ -3,6 +3,7 @@ import cors from "@fastify/cors";
 import { runMigrations } from "./db/migrate.js";
 import { closeDb } from "./db/schema.js";
 import { commitmentRoutes } from "./routes/commitments.js";
+import { paperclipRoutes } from "./routes/paperclip.js";
 
 const PORT = parseInt(process.env.PORT || "3001", 10);
 const HOST = process.env.HOST || "0.0.0.0";
@@ -22,6 +23,7 @@ async function main() {
 
   // Register routes
   await app.register(commitmentRoutes);
+  await app.register(paperclipRoutes);
 
   // Graceful shutdown
   const shutdown = async () => {
