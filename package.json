@@ -2,6 +2,7 @@
   "name": "josh-dashboard",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "workspaces": [
     "packages/*"
   ],
@@ -10,12 +11,16 @@
     "dev:api": "npm run dev -w packages/dashboard-api",
     "dev:ui": "npm run dev -w packages/dashboard-ui",
     "build": "npm run build -w packages/dashboard-api && npm run build -w packages/dashboard-ui",
-    "lint": "npm run lint -w packages/dashboard-api && npm run lint -w packages/dashboard-ui",
+    "lint": "eslint packages/*/src/",
+    "format": "prettier --check packages/*/src/",
+    "format:fix": "prettier --write packages/*/src/",
     "typecheck": "npm run typecheck -w packages/dashboard-api && npm run typecheck -w packages/dashboard-ui",
     "test": "npm run test -w packages/dashboard-api"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",
+    "eslint-config-prettier": "^10.1.8",
+    "prettier": "^3.8.2",
     "typescript": "^5.7.3"
   }
 }

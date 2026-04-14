@@ -66,7 +66,7 @@ export function runMigrations(): void {
     db
       .prepare("SELECT version FROM migrations")
       .all()
-      .map((r: any) => r.version)
+      .map((r) => (r as { version: number }).version)
   );
 
   for (const migration of migrations) {

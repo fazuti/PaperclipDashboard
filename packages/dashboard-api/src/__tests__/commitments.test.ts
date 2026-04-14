@@ -106,7 +106,7 @@ describe("Commitment CRUD", () => {
     });
 
     const body = JSON.parse(res.payload);
-    expect(body.every((c: any) => c.status === "active")).toBe(true);
+    expect(body.every((c: { status: string }) => c.status === "active")).toBe(true);
   });
 
   it("deletes a commitment", async () => {

@@ -35,12 +35,12 @@ const ListQuerySchema = z.object({
 
 export async function commitmentRoutes(app: FastifyInstance): Promise<void> {
   // List commitments
-  app.get("/api/commitments", async (request, reply) => {
+  app.get("/api/commitments", async (request) => {
     const query = ListQuerySchema.parse(request.query);
     const db = getDb();
 
     const conditions: string[] = [];
-    const params: any[] = [];
+    const params: string[] = [];
 
     if (query.status) {
       conditions.push("status = ?");
@@ -116,7 +116,7 @@ export async function commitmentRoutes(app: FastifyInstance): Promise<void> {
     }
 
     const sets: string[] = ["updated_at = datetime('now')"];
-    const params: any[] = [];
+    const params: (string | number | null)[] = [];
 
     for (const [key, value] of Object.entries(body)) {
       if (value !== undefined) {
@@ -148,7 +148,7 @@ export async function commitmentRoutes(app: FastifyInstance): Promise<void> {
   });
 
   // Bulk reorder commitments
-  app.post("/api/commitments/reorder", async (request, reply) => {
+  app.post("/api/commitments/reorder", async (request) => {
     const schema = z.object({
       orders: z.array(z.object({ id: z.string(), sort_order: z.number().int() })),
     });
