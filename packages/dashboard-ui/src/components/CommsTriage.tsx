@@ -16,7 +16,15 @@ interface CommsItem {
   is_vip: number;
 }
 
+interface UrgencyScore {
+  itemId: string;
+  score: number;
+  urgent: boolean;
+  factors: string[];
+}
+
 type Filter = "all" | "unread" | "vip";
+type SortMode = "recent" | "urgency";
 
 const POLL_INTERVAL_MS = 30_000;
 
@@ -24,7 +32,21 @@ export function CommsTriage() {
   const [items, setItems] = useState<CommsItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<Filter>("all");
+  const [sortMode, setSortMode] = useState<SortMode>("recent");
+  const [urgencyScores, setUrgencyScores] = useState<Map<string, UrgencyScore>>(new Map());
   const pollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const fetchUrgencyScores = useCallback(async () => {
+    try {
+      const res = await fetch("/api/urgency/scores");
+      if (res.ok) {
+        const scores: UrgencyScore[] = await res.json();
+        setUrgencyScores(new Map(scores.map((s) => [s.itemId, s])));
+      }
+    } catch {
+      // API not available
+    }
+  }, []);
 
   const fetchItems = useCallback(async (f: Filter) => {
     try {
@@ -41,11 +63,15 @@ export function CommsTriage() {
 
   useEffect(() => {
     fetchItems(filter);
-    pollTimer.current = setInterval(() => fetchItems(filter), POLL_INTERVAL_MS);
+    fetchUrgencyScores();
+    pollTimer.current = setInterval(() => {
+      fetchItems(filter);
+      fetchUrgencyScores();
+    }, POLL_INTERVAL_MS);
     return () => {
       if (pollTimer.current) clearInterval(pollTimer.current);
     };
-  }, [filter, fetchItems]);
+  }, [filter, fetchItems, fetchUrgencyScores]);
 
   async function dismiss(id: string) {
     await fetch(`/api/comms/${id}/dismiss`, { method: "POST" });
@@ -62,6 +88,33 @@ export function CommsTriage() {
       );
     }
   }
+
+  async function sendFeedback(itemId: string, feedback: "up" | "down") {
+    const score = urgencyScores.get(itemId);
+    try {
+      await fetch("/api/urgency/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          item_id: itemId,
+          item_type: "comms",
+          score: score?.score ?? 0,
+          feedback,
+        }),
+      });
+    } catch {
+      // API not available
+    }
+  }
+
+  const sortedItems = [...items].sort((a, b) => {
+    if (sortMode === "urgency") {
+      const sa = urgencyScores.get(a.id)?.score ?? 0;
+      const sb = urgencyScores.get(b.id)?.score ?? 0;
+      if (sb !== sa) return sb - sa;
+    }
+    return new Date(b.received_at).getTime() - new Date(a.received_at).getTime();
+  });
 
   function relativeTime(iso: string): string {
     const diff = Date.now() - new Date(iso).getTime();
@@ -88,20 +141,30 @@ export function CommsTriage() {
             Mock data
           </Badge>
         </div>
-        <div className="flex gap-1 pt-1">
-          {filterButtons.map((fb) => (
-            <button
-              key={fb.value}
-              onClick={() => setFilter(fb.value)}
-              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                filter === fb.value
-                  ? "bg-gray-900 text-white"
-                  : "text-gray-500 hover:bg-gray-100"
-              }`}
-            >
-              {fb.label}
-            </button>
-          ))}
+        <div className="flex items-center justify-between gap-2 pt-1">
+          <div className="flex gap-1">
+            {filterButtons.map((fb) => (
+              <button
+                key={fb.value}
+                onClick={() => setFilter(fb.value)}
+                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                  filter === fb.value
+                    ? "bg-gray-900 text-white"
+                    : "text-gray-500 hover:bg-gray-100"
+                }`}
+              >
+                {fb.label}
+              </button>
+            ))}
+          </div>
+          <select
+            value={sortMode}
+            onChange={(e) => setSortMode(e.target.value as SortMode)}
+            className="rounded-md border border-gray-200 px-2 py-1 text-xs text-gray-600"
+          >
+            <option value="recent">Recent</option>
+            <option value="urgency">By urgency</option>
+          </select>
         </div>
       </CardHeader>
       <CardContent>
@@ -120,12 +183,14 @@ export function CommsTriage() {
           </div>
         ) : (
           <ul className="space-y-1">
-            {items.map((item) => (
+            {sortedItems.map((item) => (
               <CommsItemRow
                 key={item.id}
                 item={item}
+                urgency={urgencyScores.get(item.id)}
                 onDismiss={dismiss}
                 onMarkCommitment={markCommitment}
+                onFeedback={sendFeedback}
                 relativeTime={relativeTime}
               />
             ))}
@@ -138,19 +203,29 @@ export function CommsTriage() {
 
 function CommsItemRow({
   item,
+  urgency,
   onDismiss,
   onMarkCommitment,
+  onFeedback,
   relativeTime,
 }: {
   item: CommsItem;
+  urgency?: UrgencyScore;
   onDismiss: (id: string) => void;
   onMarkCommitment: (id: string) => void;
+  onFeedback: (id: string, feedback: "up" | "down") => void;
   relativeTime: (iso: string) => string;
 }) {
+  const isUrgent = urgency?.urgent ?? false;
+
   return (
     <li
       className={`group rounded-md border-l-2 px-2 py-2 hover:bg-gray-50 ${
-        item.is_read ? "border-l-transparent" : "border-l-blue-500"
+        isUrgent
+          ? "border-l-red-500 bg-red-50/50"
+          : item.is_read
+            ? "border-l-transparent"
+            : "border-l-blue-500"
       }`}
     >
       <div className="flex items-start gap-2">
@@ -167,6 +242,11 @@ function CommsItemRow({
                 VIP
               </Badge>
             )}
+            {isUrgent && (
+              <Badge className="h-4 bg-red-100 px-1 py-0 text-[10px] font-medium text-red-700 hover:bg-red-100">
+                Urgent
+              </Badge>
+            )}
             <span className="ml-auto flex-shrink-0 text-xs text-gray-400">
               {relativeTime(item.received_at)}
             </span>
@@ -177,7 +257,7 @@ function CommsItemRow({
           {item.snippet && (
             <p className="truncate text-xs text-gray-400">{item.snippet}</p>
           )}
-          <div className="mt-1 flex gap-2 opacity-0 transition-opacity group-hover:opacity-100">
+          <div className="mt-1 flex items-center gap-2 opacity-0 transition-opacity group-hover:opacity-100">
             {!item.commitment_id ? (
               <button
                 onClick={() => onMarkCommitment(item.id)}
@@ -194,6 +274,24 @@ function CommsItemRow({
             >
               Dismiss
             </button>
+            {isUrgent && (
+              <span className="ml-auto flex gap-1">
+                <button
+                  onClick={() => onFeedback(item.id, "up")}
+                  className="rounded px-1 text-xs text-gray-400 hover:bg-green-50 hover:text-green-600"
+                  title="Urgency is correct"
+                >
+                  👍
+                </button>
+                <button
+                  onClick={() => onFeedback(item.id, "down")}
+                  className="rounded px-1 text-xs text-gray-400 hover:bg-red-50 hover:text-red-600"
+                  title="Not urgent"
+                >
+                  👎
+                </button>
+              </span>
+            )}
           </div>
         </div>
       </div>

@@ -5,6 +5,7 @@ import { closeDb } from "./db/schema.js";
 import { commitmentRoutes } from "./routes/commitments.js";
 import { commsRoutes } from "./routes/comms.js";
 import { paperclipRoutes } from "./routes/paperclip.js";
+import { urgencyRoutes } from "./routes/urgency.js";
 import { vipContactsRoutes } from "./routes/vip-contacts.js";
 
 const PORT = parseInt(process.env.PORT || "3001", 10);
@@ -29,6 +30,7 @@ async function main() {
   await app.register(commitmentRoutes);
   await app.register(commsRoutes);
   await app.register(paperclipRoutes);
+  await app.register(urgencyRoutes);
   await app.register(vipContactsRoutes);
 
   // Graceful shutdown

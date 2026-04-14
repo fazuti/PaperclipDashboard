@@ -84,6 +84,22 @@ const migrations = [
       CREATE INDEX IF NOT EXISTS idx_vip_contacts_email ON vip_contacts(email_address);
     `,
   },
+  {
+    version: 4,
+    name: "urgency_feedback",
+    up: `
+      CREATE TABLE IF NOT EXISTS urgency_feedback (
+        id TEXT PRIMARY KEY,
+        item_id TEXT NOT NULL,
+        item_type TEXT NOT NULL DEFAULT 'comms',
+        score INTEGER NOT NULL,
+        feedback TEXT NOT NULL CHECK(feedback IN ('up', 'down')),
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_urgency_feedback_item ON urgency_feedback(item_id);
+    `,
+  },
 ];
 
 export function seedCommsItems(): void {

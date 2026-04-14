@@ -124,6 +124,35 @@ function StatBadge({
 }
 
 function UrgencyBanner() {
-  // Placeholder: will be driven by real data (overdue commitments, SLA breaches, etc.)
-  return null;
+  const [urgentCount, setUrgentCount] = useState(0);
+
+  useEffect(() => {
+    async function fetchUrgency() {
+      try {
+        const res = await fetch("/api/urgency/scores");
+        if (res.ok) {
+          const scores = await res.json();
+          setUrgentCount(scores.filter((s: { urgent: boolean }) => s.urgent).length);
+        }
+      } catch {
+        // API unavailable
+      }
+    }
+    fetchUrgency();
+    const timer = setInterval(fetchUrgency, 30_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  if (urgentCount === 0) return null;
+
+  return (
+    <div className="mt-3 flex items-center gap-2 rounded-md bg-red-50 px-3 py-2 text-sm">
+      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-white">
+        {urgentCount}
+      </span>
+      <span className="font-medium text-red-800">
+        urgent item{urgentCount !== 1 ? "s" : ""} need{urgentCount === 1 ? "s" : ""} attention
+      </span>
+    </div>
+  );
 }
