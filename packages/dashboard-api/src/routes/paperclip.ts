@@ -162,6 +162,40 @@ export async function paperclipRoutes(app: FastifyInstance): Promise<void> {
     };
   });
 
+  // List Paperclip agents for the dashboard agent panel
+  app.get("/api/paperclip/agents", async (_request, reply) => {
+    if (!PAPERCLIP_API_KEY || !PAPERCLIP_COMPANY_ID) {
+      return reply.status(503).send({ error: "Paperclip not configured" });
+    }
+
+    const res = await paperclipFetch(`/api/companies/${PAPERCLIP_COMPANY_ID}/agents`);
+    if (!res.ok) {
+      const text = await res.text();
+      return reply.status(502).send({ error: "Paperclip API error", status: res.status, detail: text });
+    }
+
+    interface PaperclipAgent {
+      id: string;
+      name: string;
+      title: string | null;
+      status: string;
+      lastHeartbeatAt: string | null;
+      urlKey: string;
+      pauseReason: string | null;
+      pausedAt: string | null;
+    }
+
+    const agents: PaperclipAgent[] = await res.json();
+    return agents.map((a) => ({
+      id: a.id,
+      name: a.name,
+      title: a.title,
+      status: a.pausedAt ? "paused" : a.status === "running" ? "running" : "idle",
+      lastHeartbeatAt: a.lastHeartbeatAt,
+      urlKey: a.urlKey,
+    }));
+  });
+
   // Get Paperclip issue metadata for a commitment (identifier, status, etc.)
   app.get<{ Params: { sourceId: string } }>("/api/paperclip/issue/:sourceId", async (request, reply) => {
     if (!PAPERCLIP_API_KEY) {
