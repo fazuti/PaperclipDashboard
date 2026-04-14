@@ -8,6 +8,7 @@ import { paperclipRoutes } from "./routes/paperclip.js";
 import { urgencyRoutes } from "./routes/urgency.js";
 import { vipContactsRoutes } from "./routes/vip-contacts.js";
 import { asanaRoutes } from "./routes/asana.js";
+import { calendarRoutes } from "./routes/calendar.js";
 
 const PORT = parseInt(process.env.PORT || "3001", 10);
 const HOST = process.env.HOST || "0.0.0.0";
@@ -34,6 +35,7 @@ async function main() {
   await app.register(urgencyRoutes);
   await app.register(vipContactsRoutes);
   await app.register(asanaRoutes);
+  await app.register(calendarRoutes);
 
   // Graceful shutdown
   const shutdown = async () => {
