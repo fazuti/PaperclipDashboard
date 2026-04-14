@@ -1,7 +1,9 @@
 /**
  * Calendar service layer with swappable implementations.
- * Default: mock data. M365: Graph API (behind M365_ENABLED env flag).
+ * Default: mock data. M365: reads from calendar_events table synced via /api/sync/m365.
  */
+
+import { getDb } from "./db/schema.js";
 
 export interface CalendarEvent {
   id: string;
@@ -96,50 +98,36 @@ class MockCalendarService implements CalendarService {
   }
 }
 
-// ── M365 Graph API implementation ───────────────────────────────────
+// ── DB-backed M365 implementation (synced via cortex-m365-direct) ───
 
 class M365CalendarService implements CalendarService {
   async getEvents(date: Date): Promise<CalendarEvent[]> {
-    const token = process.env.M365_ACCESS_TOKEN;
-    if (!token) return [];
+    const db = getDb();
+    const dateStr = date.toISOString().slice(0, 10); // YYYY-MM-DD
 
-    const dayStart = new Date(date);
-    dayStart.setHours(0, 0, 0, 0);
-    const dayEnd = new Date(date);
-    dayEnd.setHours(23, 59, 59, 999);
+    const rows = db
+      .prepare(
+        `SELECT id, title, start_time, end_time, location, is_all_day
+         FROM calendar_events
+         WHERE event_date = ?
+         ORDER BY start_time ASC`
+      )
+      .all(dateStr) as Array<{
+      id: string;
+      title: string;
+      start_time: string;
+      end_time: string;
+      location: string | null;
+      is_all_day: number;
+    }>;
 
-    const params = new URLSearchParams({
-      startDateTime: dayStart.toISOString(),
-      endDateTime: dayEnd.toISOString(),
-      $orderby: "start/dateTime",
-      $top: "50",
-    });
-
-    const res = await fetch(
-      `https://graph.microsoft.com/v1.0/me/calendarView?${params}`,
-      { headers: { Authorization: `Bearer ${token}` } },
-    );
-
-    if (!res.ok) return [];
-
-    const data = (await res.json()) as {
-      value: Array<{
-        id: string;
-        subject: string;
-        start: { dateTime: string };
-        end: { dateTime: string };
-        location?: { displayName?: string };
-        isAllDay?: boolean;
-      }>;
-    };
-
-    return data.value.map((e) => ({
-      id: e.id,
-      title: e.subject,
-      startTime: new Date(e.start.dateTime + "Z").toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false }),
-      endTime: new Date(e.end.dateTime + "Z").toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false }),
-      location: e.location?.displayName || undefined,
-      isAllDay: e.isAllDay,
+    return rows.map((r) => ({
+      id: r.id,
+      title: r.title,
+      startTime: r.start_time,
+      endTime: r.end_time,
+      location: r.location || undefined,
+      isAllDay: r.is_all_day === 1,
     }));
   }
 

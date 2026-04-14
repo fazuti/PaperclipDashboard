@@ -144,6 +144,24 @@ const migrations = [
       CREATE UNIQUE INDEX idx_commitments_source ON commitments(source_type, source_id);
     `,
   },
+  {
+    version: 8,
+    name: "calendar_events",
+    up: `
+      CREATE TABLE IF NOT EXISTS calendar_events (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        start_time TEXT NOT NULL,
+        end_time TEXT NOT NULL,
+        location TEXT,
+        is_all_day INTEGER NOT NULL DEFAULT 0,
+        event_date TEXT NOT NULL,
+        synced_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_calendar_events_date ON calendar_events(event_date);
+    `,
+  },
 ];
 
 export function seedCommsItems(): void {
