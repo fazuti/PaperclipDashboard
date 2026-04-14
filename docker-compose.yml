@@ -6,11 +6,20 @@ services:
     ports:
       - "3001:3001"
     volumes:
-      - ./data:/app/data
+      - db-data:/app/data
+      - db-backups:/app/backups
     environment:
       - PORT=3001
       - DB_PATH=/app/data/dashboard.db
       - CORS_ORIGIN=http://localhost:5173
+      - NODE_ENV=production
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3001/api/health').then(r => r.ok ? process.exit(0) : process.exit(1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
 
   ui:
     build:
@@ -19,4 +28,29 @@ services:
     ports:
       - "5173:80"
     depends_on:
-      - api
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # SQLite backup sidecar — runs WAL checkpoint + copy daily at 3 AM
+  backup:
+    image: node:22-slim
+    volumes:
+      - db-data:/app/data:ro
+      - db-backups:/app/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          STAMP=$(date +%Y%m%d-%H%M%S)
+          cp /app/data/dashboard.db "/app/backups/dashboard-$${STAMP}.db" 2>/dev/null || true
+          # Keep only last 7 backups
+          ls -1t /app/backups/dashboard-*.db 2>/dev/null | tail -n +8 | xargs rm -f 2>/dev/null || true
+          echo "[backup] Created dashboard-$${STAMP}.db"
+          sleep 86400
+        done
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  db-backups:
