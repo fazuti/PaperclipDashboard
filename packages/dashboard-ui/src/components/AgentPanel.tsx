@@ -1,12 +1,26 @@
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+
 export function AgentPanel() {
   return (
-    <div className="rounded-lg border bg-white p-4">
-      <h2 className="mb-3 text-lg font-semibold text-gray-900">Agents</h2>
-      <div className="flex flex-col items-center justify-center py-8 text-center text-gray-400">
-        <span className="mb-2 text-3xl">🤖</span>
-        <p className="text-sm">Agent status cards will appear here</p>
-        <p className="mt-1 text-xs text-gray-300">Paperclip agent integration</p>
-      </div>
-    </div>
+    <Card>
+      <CardHeader className="pb-3">
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-base">Agents</CardTitle>
+          <Badge variant="secondary" className="text-xs font-normal">
+            Paperclip
+          </Badge>
+        </div>
+      </CardHeader>
+      <CardContent>
+        <div className="flex flex-col items-center justify-center py-6 text-center text-muted-foreground">
+          <span className="mb-2 text-3xl">🤖</span>
+          <p className="text-sm">Agent status cards will appear here</p>
+          <p className="mt-1 text-xs text-gray-400">
+            Paperclip agent integration
+          </p>
+        </div>
+      </CardContent>
+    </Card>
   );
 }

@@ -1,3 +1,6 @@
+import { useEffect, useState } from "react";
+import { Badge } from "@/components/ui/badge";
+
 function getGreeting(): string {
   const hour = new Date().getHours();
   if (hour < 12) return "Good morning";
@@ -7,25 +10,109 @@ function getGreeting(): string {
 
 function formatDate(): string {
   return new Date().toLocaleDateString("en-US", {
-    weekday: "short",
-    month: "short",
+    weekday: "long",
+    month: "long",
     day: "numeric",
   });
 }
 
+interface Stats {
+  pendingTasks: number;
+  meetings: number | null;
+  unreadEmails: number | null;
+}
+
 export function DashboardHeader() {
+  const [stats, setStats] = useState<Stats>({
+    pendingTasks: 0,
+    meetings: null,
+    unreadEmails: null,
+  });
+
+  useEffect(() => {
+    async function fetchStats() {
+      try {
+        const res = await fetch("/api/commitments?status=active");
+        if (res.ok) {
+          const commitments = await res.json();
+          setStats((prev) => ({ ...prev, pendingTasks: commitments.length }));
+        }
+      } catch {
+        // API unavailable
+      }
+    }
+    fetchStats();
+    const timer = setInterval(fetchStats, 30_000);
+    return () => clearInterval(timer);
+  }, []);
+
   return (
     <header className="border-b bg-white px-4 py-4">
       <div className="mx-auto max-w-[1440px]">
-        <h1 className="text-2xl font-semibold text-gray-900">
-          {getGreeting()}, Josh. {formatDate()}.
-        </h1>
-        <div className="mt-2 flex items-center gap-6 text-sm text-gray-600">
-          <span>📧 — unread</span>
-          <span>✅ — tasks</span>
-          <span>📅 — meetings</span>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-semibold text-gray-900">
+              {getGreeting()}, Josh
+            </h1>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              {formatDate()}
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <StatBadge
+              icon="📧"
+              value={stats.unreadEmails}
+              label="unread"
+              pending
+            />
+            <StatBadge
+              icon="✅"
+              value={stats.pendingTasks}
+              label="tasks"
+            />
+            <StatBadge
+              icon="📅"
+              value={stats.meetings}
+              label="meetings"
+              pending
+            />
+          </div>
         </div>
+        <UrgencyBanner />
       </div>
     </header>
   );
+}
+
+function StatBadge({
+  icon,
+  value,
+  label,
+  pending,
+}: {
+  icon: string;
+  value: number | null;
+  label: string;
+  pending?: boolean;
+}) {
+  return (
+    <div className="flex items-center gap-1.5 text-sm text-gray-600">
+      <span>{icon}</span>
+      {value !== null ? (
+        <span className="font-medium">{value}</span>
+      ) : pending ? (
+        <Badge variant="outline" className="text-xs font-normal text-gray-400">
+          —
+        </Badge>
+      ) : (
+        <span className="font-medium">0</span>
+      )}
+      <span className="hidden text-xs text-gray-400 sm:inline">{label}</span>
+    </div>
+  );
+}
+
+function UrgencyBanner() {
+  // Placeholder: will be driven by real data (overdue commitments, SLA breaches, etc.)
+  return null;
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 interface Commitment {
   id: string;
@@ -160,29 +161,31 @@ export function TaskInbox() {
   const uncommitted = commitments.filter((c) => c.commitment_type === "uncommitted");
 
   return (
-    <div className="rounded-lg border bg-white p-4">
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-gray-900">Task Inbox</h2>
-        <div className="flex items-center gap-2">
-          {syncing && <span className="text-xs text-gray-400">syncing...</span>}
-          <button
-            onClick={syncPaperclip}
-            disabled={syncing}
-            className="rounded px-2 py-1 text-xs text-gray-500 hover:bg-gray-100 disabled:opacity-50"
-            title="Sync Paperclip tasks"
-          >
-            ↻
-          </button>
+    <Card>
+      <CardHeader className="pb-3">
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-base">Task Inbox</CardTitle>
+          <div className="flex items-center gap-2">
+            {syncing && <span className="text-xs text-gray-400">syncing...</span>}
+            <button
+              onClick={syncPaperclip}
+              disabled={syncing}
+              className="rounded px-2 py-1 text-xs text-gray-500 hover:bg-gray-100 disabled:opacity-50"
+              title="Sync Paperclip tasks"
+            >
+              ↻
+            </button>
+          </div>
         </div>
-      </div>
-
+      </CardHeader>
+      <CardContent>
       {loading ? (
-        <p className="py-8 text-center text-sm text-gray-400">Loading tasks...</p>
+        <p className="py-8 text-center text-sm text-muted-foreground">Loading tasks...</p>
       ) : commitments.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-12 text-center text-gray-400">
+        <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
           <span className="mb-2 text-3xl">✅</span>
           <p className="text-sm">No active commitments</p>
-          <p className="mt-1 text-xs text-gray-300">Tasks from Paperclip, Asana, and GitHub will appear here</p>
+          <p className="mt-1 text-xs text-gray-400">Tasks from Paperclip, Asana, and GitHub will appear here</p>
         </div>
       ) : (
         <div className="space-y-4">
@@ -247,7 +250,8 @@ export function TaskInbox() {
           )}
         </div>
       )}
-    </div>
+      </CardContent>
+    </Card>
   );
 }
 
