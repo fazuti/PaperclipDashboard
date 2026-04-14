@@ -3,6 +3,10 @@ dist/
 .env
 .env.local
 *.db
+*.db-shm
+*.db-wal
 *.sqlite
+*.tsbuildinfo
 .vite/
 .turbo/
+CLAUDE.md
