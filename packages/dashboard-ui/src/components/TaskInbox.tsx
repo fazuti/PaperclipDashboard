@@ -27,6 +27,12 @@ interface AsanaStatus {
   configured: boolean;
 }
 
+interface GitHubStatus {
+  status: "connected" | "disconnected" | "expired" | "error";
+  configured: boolean;
+  user: string | null;
+}
+
 const POLL_INTERVAL_MS = 30_000;
 
 export function TaskInbox() {
@@ -35,6 +41,7 @@ export function TaskInbox() {
   const [syncing, setSyncing] = useState(false);
   const [paperclipConfig, setPaperclipConfig] = useState<PaperclipConfig | null>(null);
   const [asanaStatus, setAsanaStatus] = useState<AsanaStatus | null>(null);
+  const [githubStatus, setGithubStatus] = useState<GitHubStatus | null>(null);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const pollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -55,9 +62,11 @@ export function TaskInbox() {
     setSyncing(true);
     try {
       const syncs = [fetch("/api/paperclip/sync", { method: "POST" })];
-      // Also sync Asana if connected
       if (asanaStatus?.status === "connected") {
         syncs.push(fetch("/api/asana/sync", { method: "POST" }));
+      }
+      if (githubStatus?.status === "connected") {
+        syncs.push(fetch("/api/github/sync", { method: "POST" }));
       }
       await Promise.allSettled(syncs);
       await fetchCommitments();
@@ -66,7 +75,7 @@ export function TaskInbox() {
     } finally {
       setSyncing(false);
     }
-  }, [fetchCommitments, asanaStatus]);
+  }, [fetchCommitments, asanaStatus, githubStatus]);
 
   useEffect(() => {
     // Load configs
@@ -78,6 +87,11 @@ export function TaskInbox() {
     fetch("/api/asana/status")
       .then((r) => r.ok ? r.json() : null)
       .then((s) => s && setAsanaStatus(s))
+      .catch(() => {});
+
+    fetch("/api/github/status")
+      .then((r) => r.ok ? r.json() : null)
+      .then((s) => s && setGithubStatus(s))
       .catch(() => {});
 
     // Initial sync + fetch
@@ -175,11 +189,15 @@ export function TaskInbox() {
   }
 
   function deepLink(commitment: Commitment): string | null {
-    if (commitment.source_type !== "paperclip" || !commitment.source_id || !paperclipConfig?.boardUrl) {
-      return null;
+    if (commitment.source_type === "paperclip" && commitment.source_id && paperclipConfig?.boardUrl) {
+      return `${paperclipConfig.boardUrl}/issues/${commitment.source_id}`;
     }
-    // We don't have the identifier cached, so link by ID
-    return `${paperclipConfig.boardUrl}/issues/${commitment.source_id}`;
+    if (commitment.source_type === "github" && commitment.source_id) {
+      // source_id format: "owner/repo#number"
+      const [repo, num] = commitment.source_id.split("#");
+      if (repo && num) return `https://github.com/${repo}/issues/${num}`;
+    }
+    return null;
   }
 
   const committed = commitments
@@ -197,6 +215,11 @@ export function TaskInbox() {
             {asanaStatus?.status === "connected" && (
               <span className="rounded bg-green-50 px-1.5 py-0.5 text-xs text-green-700" title="Asana connected">
                 Asana ✓
+              </span>
+            )}
+            {githubStatus?.status === "connected" && (
+              <span className="rounded bg-gray-800 px-1.5 py-0.5 text-xs text-gray-100" title={`GitHub: ${githubStatus.user}`}>
+                GH ✓
               </span>
             )}
             {asanaStatus?.configured && asanaStatus.status === "disconnected" && (
