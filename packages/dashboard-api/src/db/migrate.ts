@@ -119,6 +119,23 @@ const migrations = [
       CREATE UNIQUE INDEX IF NOT EXISTS idx_integrations_provider ON integrations(provider);
     `,
   },
+  {
+    version: 6,
+    name: "analytics_events",
+    up: `
+      CREATE TABLE IF NOT EXISTS analytics_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        event_type TEXT NOT NULL,
+        event_data TEXT,
+        session_id TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_analytics_events_type ON analytics_events(event_type);
+      CREATE INDEX IF NOT EXISTS idx_analytics_events_session ON analytics_events(session_id);
+      CREATE INDEX IF NOT EXISTS idx_analytics_events_created ON analytics_events(created_at);
+    `,
+  },
 ];
 
 export function seedCommsItems(): void {

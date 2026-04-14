@@ -9,6 +9,7 @@ import { urgencyRoutes } from "./routes/urgency.js";
 import { vipContactsRoutes } from "./routes/vip-contacts.js";
 import { asanaRoutes } from "./routes/asana.js";
 import { calendarRoutes } from "./routes/calendar.js";
+import { analyticsRoutes } from "./routes/analytics.js";
 
 const PORT = parseInt(process.env.PORT || "3001", 10);
 const HOST = process.env.HOST || "0.0.0.0";
@@ -36,6 +37,7 @@ async function main() {
   await app.register(vipContactsRoutes);
   await app.register(asanaRoutes);
   await app.register(calendarRoutes);
+  await app.register(analyticsRoutes);
 
   // Graceful shutdown
   const shutdown = async () => {
