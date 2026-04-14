@@ -1,9 +1,25 @@
 import type { FastifyInstance } from "fastify";
 import { randomUUID } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { getDb } from "../db/schema.js";
 
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN || "";
 const GITHUB_API = "https://api.github.com";
+
+let ghCliTokenCache: string | null = null;
+
+function getGhCliToken(): string {
+  if (ghCliTokenCache !== null) return ghCliTokenCache;
+  try {
+    ghCliTokenCache = execFileSync("gh", ["auth", "token"], {
+      encoding: "utf-8",
+      timeout: 5000,
+    }).trim();
+  } catch {
+    ghCliTokenCache = "";
+  }
+  return ghCliTokenCache;
+}
 
 interface GitHubIssue {
   id: number;
@@ -34,12 +50,12 @@ async function ghFetch(path: string, token: string): Promise<Response> {
 }
 
 function getToken(): string {
-  // Check integrations table first, fall back to env
+  // Check integrations table first, then env var, then gh CLI
   const db = getDb();
   const row = db
     .prepare("SELECT access_token FROM integrations WHERE provider = 'github'")
     .get() as { access_token: string } | undefined;
-  return row?.access_token || GITHUB_TOKEN;
+  return row?.access_token || GITHUB_TOKEN || getGhCliToken();
 }
 
 export async function githubRoutes(app: FastifyInstance) {

@@ -136,6 +136,14 @@ const migrations = [
       CREATE INDEX IF NOT EXISTS idx_analytics_events_created ON analytics_events(created_at);
     `,
   },
+  {
+    version: 7,
+    name: "unique_commitments_source",
+    up: `
+      DROP INDEX IF EXISTS idx_commitments_source;
+      CREATE UNIQUE INDEX idx_commitments_source ON commitments(source_type, source_id);
+    `,
+  },
 ];
 
 export function seedCommsItems(): void {
