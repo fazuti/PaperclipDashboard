@@ -100,6 +100,25 @@ const migrations = [
       CREATE INDEX IF NOT EXISTS idx_urgency_feedback_item ON urgency_feedback(item_id);
     `,
   },
+  {
+    version: 5,
+    name: "integrations",
+    up: `
+      CREATE TABLE IF NOT EXISTS integrations (
+        id TEXT PRIMARY KEY,
+        provider TEXT NOT NULL,
+        access_token TEXT NOT NULL,
+        refresh_token TEXT,
+        expires_at TEXT,
+        user_gid TEXT,
+        workspace_gid TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_integrations_provider ON integrations(provider);
+    `,
+  },
 ];
 
 export function seedCommsItems(): void {

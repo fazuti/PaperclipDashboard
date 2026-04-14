@@ -21,6 +21,11 @@ interface PaperclipConfig {
   companyId: string | null;
 }
 
+interface AsanaStatus {
+  status: "connected" | "disconnected" | "expired";
+  configured: boolean;
+}
+
 const POLL_INTERVAL_MS = 30_000;
 
 export function TaskInbox() {
@@ -28,6 +33,7 @@ export function TaskInbox() {
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [paperclipConfig, setPaperclipConfig] = useState<PaperclipConfig | null>(null);
+  const [asanaStatus, setAsanaStatus] = useState<AsanaStatus | null>(null);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const pollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -44,41 +50,53 @@ export function TaskInbox() {
     }
   }, []);
 
-  const syncPaperclip = useCallback(async () => {
+  const syncAll = useCallback(async () => {
     setSyncing(true);
     try {
-      await fetch("/api/paperclip/sync", { method: "POST" });
+      const syncs = [fetch("/api/paperclip/sync", { method: "POST" })];
+      // Also sync Asana if connected
+      if (asanaStatus?.status === "connected") {
+        syncs.push(fetch("/api/asana/sync", { method: "POST" }));
+      }
+      await Promise.allSettled(syncs);
       await fetchCommitments();
     } catch {
       // Sync failed silently
     } finally {
       setSyncing(false);
     }
-  }, [fetchCommitments]);
+  }, [fetchCommitments, asanaStatus]);
 
   useEffect(() => {
-    // Load config
+    // Load configs
     fetch("/api/paperclip/config")
       .then((r) => r.ok ? r.json() : null)
       .then((c) => c && setPaperclipConfig(c))
       .catch(() => {});
 
+    fetch("/api/asana/status")
+      .then((r) => r.ok ? r.json() : null)
+      .then((s) => s && setAsanaStatus(s))
+      .catch(() => {});
+
     // Initial sync + fetch
-    syncPaperclip();
+    syncAll();
 
     // Poll every 30 seconds
     pollTimer.current = setInterval(() => {
-      syncPaperclip();
+      syncAll();
     }, POLL_INTERVAL_MS);
 
     return () => {
       if (pollTimer.current) clearInterval(pollTimer.current);
     };
-  }, [syncPaperclip]);
+  }, [syncAll]);
 
   async function markComplete(commitment: Commitment) {
     if (commitment.source_type === "paperclip") {
       await fetch(`/api/paperclip/complete/${commitment.id}`, { method: "POST" });
+    } else if (commitment.source_type === "asana") {
+      await fetch(`/api/asana/complete/${commitment.id}`, { method: "POST" });
     } else {
       await fetch(`/api/commitments/${commitment.id}`, {
         method: "PATCH",
@@ -166,12 +184,26 @@ export function TaskInbox() {
         <div className="flex items-center justify-between">
           <CardTitle className="text-base">Task Inbox</CardTitle>
           <div className="flex items-center gap-2">
+            {asanaStatus?.status === "connected" && (
+              <span className="rounded bg-green-50 px-1.5 py-0.5 text-xs text-green-700" title="Asana connected">
+                Asana ✓
+              </span>
+            )}
+            {asanaStatus?.configured && asanaStatus.status === "disconnected" && (
+              <a
+                href="/api/asana/auth"
+                className="rounded bg-orange-50 px-1.5 py-0.5 text-xs text-orange-700 hover:bg-orange-100"
+                title="Connect Asana"
+              >
+                Connect Asana
+              </a>
+            )}
             {syncing && <span className="text-xs text-gray-400">syncing...</span>}
             <button
-              onClick={syncPaperclip}
+              onClick={syncAll}
               disabled={syncing}
               className="rounded px-2 py-1 text-xs text-gray-500 hover:bg-gray-100 disabled:opacity-50"
-              title="Sync Paperclip tasks"
+              title="Sync all tasks"
             >
               ↻
             </button>
