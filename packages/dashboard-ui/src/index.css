@@ -54,6 +54,10 @@
     --tw-enter-translate-y: -0.25rem;
   }
 
+  .slide-in-from-bottom {
+    --tw-enter-translate-y: 100%;
+  }
+
   @keyframes animate-in {
     from {
       opacity: var(--tw-enter-opacity, 1);

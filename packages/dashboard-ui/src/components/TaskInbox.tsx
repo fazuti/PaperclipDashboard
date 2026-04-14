@@ -352,7 +352,7 @@ function TaskItem({
 
   return (
     <li
-      className={`group relative rounded-md border-l-2 px-2 py-1.5 transition-colors hover:bg-gray-50 ${
+      className={`group relative rounded-md border-l-2 px-2 py-2.5 transition-colors hover:bg-gray-50 lg:py-1.5 ${
         priorityColors[commitment.priority] ?? "border-l-transparent"
       } ${isDragging ? "opacity-50" : ""} ${draggable ? "cursor-grab" : ""}`}
       draggable={draggable}
@@ -410,7 +410,7 @@ function TaskItem({
         )}
         <button
           onClick={() => setShowSnooze(!showSnooze)}
-          className="flex-shrink-0 rounded px-1 text-xs text-gray-400 opacity-0 transition-opacity hover:bg-gray-100 hover:text-gray-600 group-hover:opacity-100"
+          className="flex-shrink-0 rounded p-1.5 text-xs text-gray-400 transition-opacity hover:bg-gray-100 hover:text-gray-600 lg:p-1 lg:opacity-0 lg:group-hover:opacity-100"
           title="Snooze"
         >
           💤

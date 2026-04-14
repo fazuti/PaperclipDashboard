@@ -49,44 +49,45 @@ export function DashboardHeader() {
   }, []);
 
   return (
-    <header className="border-b bg-white px-4 py-4">
+    <header className="border-b bg-white px-4 py-3 lg:py-4">
       <div className="mx-auto max-w-[1440px]">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold text-gray-900">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h1 className="truncate text-lg font-semibold text-gray-900 sm:text-2xl">
               {getGreeting()}, Josh
             </h1>
-            <p className="mt-0.5 text-sm text-muted-foreground">
+            <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
               {formatDate()}
             </p>
           </div>
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setVipOpen(true)}
-              className="flex items-center gap-1 rounded-md px-2 py-1 text-sm text-gray-600 transition-colors hover:bg-amber-50 hover:text-amber-700"
-              title="Manage VIP Contacts"
-            >
-              <span>⭐</span>
-              <span className="hidden text-xs sm:inline">VIPs</span>
-            </button>
-            <StatBadge
-              icon="📧"
-              value={stats.unreadEmails}
-              label="unread"
-              pending
-            />
-            <StatBadge
-              icon="✅"
-              value={stats.pendingTasks}
-              label="tasks"
-            />
-            <StatBadge
-              icon="📅"
-              value={stats.meetings}
-              label="meetings"
-              pending
-            />
-          </div>
+          <button
+            onClick={() => setVipOpen(true)}
+            className="flex-shrink-0 rounded-md p-1.5 text-sm text-gray-600 transition-colors hover:bg-amber-50 hover:text-amber-700 sm:px-2"
+            title="Manage VIP Contacts"
+          >
+            <span>⭐</span>
+            <span className="hidden text-xs sm:inline"> VIPs</span>
+          </button>
+        </div>
+        {/* Compact stats ribbon */}
+        <div className="mt-2 flex items-center gap-4 overflow-x-auto pb-0.5 lg:gap-5">
+          <StatBadge
+            icon="📧"
+            value={stats.unreadEmails}
+            label="unread"
+            pending
+          />
+          <StatBadge
+            icon="✅"
+            value={stats.pendingTasks}
+            label="tasks"
+          />
+          <StatBadge
+            icon="📅"
+            value={stats.meetings}
+            label="meetings"
+            pending
+          />
         </div>
         <UrgencyBanner />
       </div>
@@ -107,18 +108,18 @@ function StatBadge({
   pending?: boolean;
 }) {
   return (
-    <div className="flex items-center gap-1.5 text-sm text-gray-600">
+    <div className="flex flex-shrink-0 items-center gap-1 text-xs text-gray-600 sm:gap-1.5 sm:text-sm">
       <span>{icon}</span>
       {value !== null ? (
         <span className="font-medium">{value}</span>
       ) : pending ? (
-        <Badge variant="outline" className="text-xs font-normal text-gray-400">
+        <Badge variant="outline" className="text-[10px] font-normal text-gray-400 sm:text-xs">
           —
         </Badge>
       ) : (
         <span className="font-medium">0</span>
       )}
-      <span className="hidden text-xs text-gray-400 sm:inline">{label}</span>
+      <span className="text-[10px] text-gray-400 sm:text-xs">{label}</span>
     </div>
   );
 }

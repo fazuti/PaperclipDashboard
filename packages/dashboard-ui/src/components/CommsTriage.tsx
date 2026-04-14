@@ -221,7 +221,7 @@ function CommsItemRow({
 
   return (
     <li
-      className={`group rounded-md border-l-2 px-2 py-2 hover:bg-gray-50 ${
+      className={`group rounded-md border-l-2 px-2 py-3 hover:bg-gray-50 lg:py-2 ${
         isUrgent
           ? "border-l-red-500 bg-red-50/50"
           : item.is_read
@@ -258,7 +258,7 @@ function CommsItemRow({
           {item.snippet && (
             <p className="truncate text-xs text-gray-400">{item.snippet}</p>
           )}
-          <div className="mt-1 flex items-center gap-2 opacity-0 transition-opacity group-hover:opacity-100">
+          <div className="mt-1 flex items-center gap-2 transition-opacity lg:opacity-0 lg:group-hover:opacity-100">
             {!item.commitment_id ? (
               <button
                 onClick={() => onMarkCommitment(item.id)}
