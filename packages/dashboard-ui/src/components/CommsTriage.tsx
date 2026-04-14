@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { SkeletonCard } from "@/components/ui/skeleton";
 
 interface CommsItem {
   id: string;
@@ -169,7 +170,7 @@ export function CommsTriage() {
       </CardHeader>
       <CardContent>
         {loading ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">Loading messages...</p>
+          <SkeletonCard lines={4} />
         ) : items.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
             <span className="mb-2 text-3xl">

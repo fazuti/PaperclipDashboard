@@ -1,9 +1,14 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { DashboardHeader } from "./components/DashboardHeader";
 import { CommsTriage } from "./components/CommsTriage";
 import { TaskInbox } from "./components/TaskInbox";
 import { CalendarPanel } from "./components/CalendarPanel";
 import { AgentPanel } from "./components/AgentPanel";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+import {
+  useKeyboardShortcuts,
+  KeyboardHelpOverlay,
+} from "./components/KeyboardShortcuts";
 
 const MOBILE_TABS = [
   { key: "tasks", label: "Tasks" },
@@ -16,9 +21,25 @@ type MobileTab = (typeof MOBILE_TABS)[number]["key"];
 export default function App() {
   const [activeTab, setActiveTab] = useState<MobileTab>("tasks");
 
+  const handleSwitchTab = useCallback((tab: MobileTab) => {
+    setActiveTab(tab);
+  }, []);
+
+  const handleSync = useCallback(() => {
+    // Trigger a re-fetch by dispatching a custom event that panels can listen to
+    window.dispatchEvent(new CustomEvent("dashboard:sync"));
+  }, []);
+
+  const { helpOpen, setHelpOpen } = useKeyboardShortcuts({
+    onSwitchTab: handleSwitchTab,
+    onSync: handleSync,
+  });
+
   return (
     <div className="min-h-screen bg-gray-50">
-      <DashboardHeader />
+      <ErrorBoundary fallbackTitle="Header failed to load">
+        <DashboardHeader />
+      </ErrorBoundary>
 
       {/* Mobile tab bar (< 768px) */}
       <nav className="flex border-b bg-white lg:hidden">
@@ -41,29 +62,62 @@ export default function App() {
         {/* Desktop: three-column 30/40/30 grid */}
         <div className="hidden gap-4 lg:grid lg:grid-cols-[3fr_4fr_3fr]">
           <div className="space-y-4">
-            <CommsTriage />
+            <ErrorBoundary fallbackTitle="Comms panel error">
+              <CommsTriage />
+            </ErrorBoundary>
           </div>
           <div className="space-y-4">
-            <TaskInbox />
+            <ErrorBoundary fallbackTitle="Task inbox error">
+              <TaskInbox />
+            </ErrorBoundary>
           </div>
           <div className="space-y-4">
-            <CalendarPanel />
-            <AgentPanel />
+            <ErrorBoundary fallbackTitle="Calendar error">
+              <CalendarPanel />
+            </ErrorBoundary>
+            <ErrorBoundary fallbackTitle="Agent panel error">
+              <AgentPanel />
+            </ErrorBoundary>
           </div>
         </div>
 
         {/* Mobile: tabbed single-column layout */}
         <div className="lg:hidden">
-          {activeTab === "comms" && <CommsTriage />}
-          {activeTab === "tasks" && <TaskInbox />}
+          {activeTab === "comms" && (
+            <ErrorBoundary fallbackTitle="Comms panel error">
+              <CommsTriage />
+            </ErrorBoundary>
+          )}
+          {activeTab === "tasks" && (
+            <ErrorBoundary fallbackTitle="Task inbox error">
+              <TaskInbox />
+            </ErrorBoundary>
+          )}
           {activeTab === "schedule" && (
             <div className="space-y-4">
-              <CalendarPanel />
-              <AgentPanel />
+              <ErrorBoundary fallbackTitle="Calendar error">
+                <CalendarPanel />
+              </ErrorBoundary>
+              <ErrorBoundary fallbackTitle="Agent panel error">
+                <AgentPanel />
+              </ErrorBoundary>
             </div>
           )}
         </div>
       </main>
+
+      {/* Keyboard shortcut hint */}
+      <div className="fixed bottom-3 right-3 hidden lg:block">
+        <button
+          onClick={() => setHelpOpen(true)}
+          className="rounded-full bg-gray-900/80 px-2.5 py-1 text-xs text-white/70 transition-colors hover:bg-gray-900 hover:text-white"
+          title="Keyboard shortcuts"
+        >
+          <kbd>?</kbd> shortcuts
+        </button>
+      </div>
+
+      <KeyboardHelpOverlay open={helpOpen} onClose={() => setHelpOpen(false)} />
     </div>
   );
 }

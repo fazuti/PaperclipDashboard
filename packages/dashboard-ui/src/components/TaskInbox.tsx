@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { SkeletonCard } from "@/components/ui/skeleton";
 
 interface Commitment {
   id: string;
@@ -116,6 +117,15 @@ export function TaskInbox() {
     await fetchCommitments();
   }
 
+  async function snooze(id: string, until: string) {
+    await fetch(`/api/commitments/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ snoozed_until: until }),
+    });
+    await fetchCommitments();
+  }
+
   function handleDragStart(id: string) {
     setDraggedId(id);
   }
@@ -212,7 +222,7 @@ export function TaskInbox() {
       </CardHeader>
       <CardContent>
       {loading ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">Loading tasks...</p>
+        <SkeletonCard lines={5} />
       ) : commitments.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
           <span className="mb-2 text-3xl">✅</span>
@@ -233,6 +243,7 @@ export function TaskInbox() {
                     commitment={c}
                     onComplete={markComplete}
                     onClassify={classify}
+                    onSnooze={snooze}
                     deepLink={deepLink(c)}
                     draggable
                     onDragStart={() => handleDragStart(c.id)}
@@ -256,6 +267,7 @@ export function TaskInbox() {
                     commitment={c}
                     onComplete={markComplete}
                     onClassify={classify}
+                    onSnooze={snooze}
                     deepLink={deepLink(c)}
                   />
                 ))}
@@ -274,6 +286,7 @@ export function TaskInbox() {
                     commitment={c}
                     onComplete={markComplete}
                     onClassify={classify}
+                    onSnooze={snooze}
                     deepLink={deepLink(c)}
                   />
                 ))}
@@ -291,6 +304,7 @@ function TaskItem({
   commitment,
   onComplete,
   onClassify,
+  onSnooze,
   deepLink,
   draggable,
   onDragStart,
@@ -301,6 +315,7 @@ function TaskItem({
   commitment: Commitment;
   onComplete: (c: Commitment) => void;
   onClassify: (id: string, type: "committed" | "aspirational") => void;
+  onSnooze: (id: string, until: string) => void;
   deepLink: string | null;
   draggable?: boolean;
   onDragStart?: () => void;
@@ -308,6 +323,8 @@ function TaskItem({
   onDrop?: () => void;
   isDragging?: boolean;
 }) {
+  const [showSnooze, setShowSnooze] = useState(false);
+
   const priorityColors: Record<number, string> = {
     4: "border-l-red-500",
     3: "border-l-orange-400",
@@ -316,9 +333,26 @@ function TaskItem({
     0: "border-l-transparent",
   };
 
+  function snoozeQuick(hours: number) {
+    const until = new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
+    onSnooze(commitment.id, until);
+    setShowSnooze(false);
+  }
+
+  function snoozeToDate(date: string) {
+    // Set to 9 AM on the selected date
+    const until = new Date(`${date}T09:00:00`).toISOString();
+    onSnooze(commitment.id, until);
+    setShowSnooze(false);
+  }
+
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const minDate = tomorrow.toISOString().split("T")[0];
+
   return (
     <li
-      className={`flex items-center gap-2 rounded-md border-l-2 px-2 py-1.5 hover:bg-gray-50 ${
+      className={`group relative rounded-md border-l-2 px-2 py-1.5 transition-colors hover:bg-gray-50 ${
         priorityColors[commitment.priority] ?? "border-l-transparent"
       } ${isDragging ? "opacity-50" : ""} ${draggable ? "cursor-grab" : ""}`}
       draggable={draggable}
@@ -326,51 +360,95 @@ function TaskItem({
       onDragOver={onDragOver}
       onDrop={onDrop}
     >
-      {draggable && (
-        <span className="flex-shrink-0 text-xs text-gray-300 select-none" title="Drag to reorder">
-          ⠿
-        </span>
-      )}
-      <button
-        onClick={() => onComplete(commitment)}
-        className="flex-shrink-0 text-gray-300 hover:text-green-500"
-        title="Complete"
-      >
-        ○
-      </button>
-      <span className="flex-1 text-sm text-gray-800">
-        {deepLink ? (
-          <a
-            href={deepLink}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hover:text-blue-600 hover:underline"
-          >
-            {commitment.title}
-          </a>
-        ) : (
-          commitment.title
+      <div className="flex items-center gap-2">
+        {draggable && (
+          <span className="flex-shrink-0 text-xs text-gray-300 select-none" title="Drag to reorder">
+            ⠿
+          </span>
         )}
-      </span>
-      {commitment.source_type !== "manual" && (
-        <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500">
-          {commitment.source_type}
+        <button
+          onClick={() => onComplete(commitment)}
+          className="flex-shrink-0 text-gray-300 transition-colors hover:text-green-500"
+          title="Complete"
+        >
+          ○
+        </button>
+        <span className="flex-1 truncate text-sm text-gray-800">
+          {deepLink ? (
+            <a
+              href={deepLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-blue-600 hover:underline"
+            >
+              {commitment.title}
+            </a>
+          ) : (
+            commitment.title
+          )}
         </span>
-      )}
-      {commitment.commitment_type === "uncommitted" && (
-        <div className="flex gap-1">
+        {commitment.source_type !== "manual" && (
+          <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500">
+            {commitment.source_type}
+          </span>
+        )}
+        {commitment.commitment_type === "uncommitted" && (
+          <div className="flex gap-1">
+            <button
+              onClick={() => onClassify(commitment.id, "committed")}
+              className="text-xs text-green-600 hover:underline"
+            >
+              commit
+            </button>
+            <button
+              onClick={() => onClassify(commitment.id, "aspirational")}
+              className="text-xs text-blue-600 hover:underline"
+            >
+              aspire
+            </button>
+          </div>
+        )}
+        <button
+          onClick={() => setShowSnooze(!showSnooze)}
+          className="flex-shrink-0 rounded px-1 text-xs text-gray-400 opacity-0 transition-opacity hover:bg-gray-100 hover:text-gray-600 group-hover:opacity-100"
+          title="Snooze"
+        >
+          💤
+        </button>
+      </div>
+      {showSnooze && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 border-t border-gray-100 pt-1.5 animate-in slide-in-from-top-1">
           <button
-            onClick={() => onClassify(commitment.id, "committed")}
-            className="text-xs text-green-600 hover:underline"
+            onClick={() => snoozeQuick(2)}
+            className="rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-600 hover:bg-gray-200"
           >
-            commit
+            2h
           </button>
           <button
-            onClick={() => onClassify(commitment.id, "aspirational")}
-            className="text-xs text-blue-600 hover:underline"
+            onClick={() => snoozeQuick(4)}
+            className="rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-600 hover:bg-gray-200"
           >
-            aspire
+            4h
           </button>
+          <button
+            onClick={() => snoozeQuick(24)}
+            className="rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-600 hover:bg-gray-200"
+          >
+            Tomorrow
+          </button>
+          <button
+            onClick={() => snoozeQuick(24 * 7)}
+            className="rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-600 hover:bg-gray-200"
+          >
+            Next week
+          </button>
+          <input
+            type="date"
+            min={minDate}
+            onChange={(e) => e.target.value && snoozeToDate(e.target.value)}
+            className="rounded border border-gray-200 px-2 py-0.5 text-xs text-gray-600"
+            title="Pick a date"
+          />
         </div>
       )}
     </li>

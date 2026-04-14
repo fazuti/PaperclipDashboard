@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { SkeletonCard } from "@/components/ui/skeleton";
 
 interface Agent {
   id: string;
@@ -85,7 +86,7 @@ export function AgentPanel() {
       </CardHeader>
       <CardContent>
         {loading ? (
-          <p className="py-4 text-center text-sm text-muted-foreground">Loading agents...</p>
+          <SkeletonCard lines={3} />
         ) : agents.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-6 text-center text-muted-foreground">
             <span className="mb-2 text-2xl">🤖</span>
