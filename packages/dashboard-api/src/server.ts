@@ -1,6 +1,6 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
-import { runMigrations, seedCommsItems, seedVipContacts } from "./db/migrate.js";
+import { runMigrations } from "./db/migrate.js";
 import { closeDb } from "./db/schema.js";
 import { commitmentRoutes } from "./routes/commitments.js";
 import { commsRoutes } from "./routes/comms.js";
@@ -17,10 +17,8 @@ const PORT = parseInt(process.env.PORT || "3001", 10);
 const HOST = process.env.HOST || "0.0.0.0";
 
 async function main() {
-  // Run migrations on startup and seed mock data
+  // Run migrations on startup
   runMigrations();
-  seedCommsItems();
-  seedVipContacts();
 
   const app = Fastify({ logger: true });
 
