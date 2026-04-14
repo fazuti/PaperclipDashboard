@@ -72,6 +72,18 @@ const migrations = [
       CREATE INDEX IF NOT EXISTS idx_comms_items_received ON comms_items(received_at);
     `,
   },
+  {
+    version: 3,
+    name: "vip_contacts_enhancements",
+    up: `
+      ALTER TABLE vip_contacts ADD COLUMN phone TEXT;
+      ALTER TABLE vip_contacts ADD COLUMN company TEXT;
+      ALTER TABLE vip_contacts ADD COLUMN notes TEXT;
+      ALTER TABLE vip_contacts ADD COLUMN updated_at TEXT NOT NULL DEFAULT (datetime('now'));
+
+      CREATE INDEX IF NOT EXISTS idx_vip_contacts_email ON vip_contacts(email_address);
+    `,
+  },
 ];
 
 export function seedCommsItems(): void {
@@ -103,6 +115,31 @@ export function seedCommsItems(): void {
   db.transaction(() => {
     for (const item of items) {
       stmt.run(item.id, item.source, item.sender_name, item.sender_email, item.subject, item.snippet, item.received_at, item.is_read);
+    }
+  })();
+}
+
+export function seedVipContacts(): void {
+  const db = getDb();
+  const count = db.prepare("SELECT COUNT(*) as cnt FROM vip_contacts").get() as { cnt: number };
+  if (count.cnt > 0) return;
+
+  const contacts = [
+    { id: "vip-01", display_name: "Sarah Chen", email_address: "sarah.chen@contoso.com", phone: "+1-555-0101", company: "Contoso (Internal)", notes: "VP of Finance — budget approvals" },
+    { id: "vip-02", display_name: "Priya Patel", email_address: "priya.p@contoso.com", phone: "+1-555-0102", company: "Contoso (Internal)", notes: "Customer Success Lead — escalation point" },
+    { id: "vip-03", display_name: "Alex Foster", email_address: "alex.f@contoso.com", phone: "+1-555-0103", company: "Contoso (Internal)", notes: "CISO — security audit owner" },
+    { id: "vip-04", display_name: "David Kim", email_address: "david.kim@contoso.com", phone: "+1-555-0104", company: "Contoso (Internal)", notes: "Principal Architect — ADR approver" },
+    { id: "vip-05", display_name: "Lisa Wang", email_address: "lisa.wang@contoso.com", phone: "+1-555-0105", company: "Contoso (Internal)", notes: "Design Director — dashboard v2 stakeholder" },
+  ];
+
+  const stmt = db.prepare(
+    `INSERT INTO vip_contacts (id, display_name, email_address, phone, company, notes)
+     VALUES (?, ?, ?, ?, ?, ?)`
+  );
+
+  db.transaction(() => {
+    for (const c of contacts) {
+      stmt.run(c.id, c.display_name, c.email_address, c.phone, c.company, c.notes);
     }
   })();
 }

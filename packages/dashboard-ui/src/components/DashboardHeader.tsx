@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { VipManager } from "./VipManager";
 
 function getGreeting(): string {
   const hour = new Date().getHours();
@@ -28,6 +29,7 @@ export function DashboardHeader() {
     meetings: null,
     unreadEmails: null,
   });
+  const [vipOpen, setVipOpen] = useState(false);
 
   useEffect(() => {
     async function fetchStats() {
@@ -59,6 +61,14 @@ export function DashboardHeader() {
             </p>
           </div>
           <div className="flex items-center gap-3">
+            <button
+              onClick={() => setVipOpen(true)}
+              className="flex items-center gap-1 rounded-md px-2 py-1 text-sm text-gray-600 transition-colors hover:bg-amber-50 hover:text-amber-700"
+              title="Manage VIP Contacts"
+            >
+              <span>⭐</span>
+              <span className="hidden text-xs sm:inline">VIPs</span>
+            </button>
             <StatBadge
               icon="📧"
               value={stats.unreadEmails}
@@ -80,6 +90,7 @@ export function DashboardHeader() {
         </div>
         <UrgencyBanner />
       </div>
+      <VipManager open={vipOpen} onClose={() => setVipOpen(false)} />
     </header>
   );
 }

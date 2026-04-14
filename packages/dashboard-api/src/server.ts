@@ -1,10 +1,11 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
-import { runMigrations, seedCommsItems } from "./db/migrate.js";
+import { runMigrations, seedCommsItems, seedVipContacts } from "./db/migrate.js";
 import { closeDb } from "./db/schema.js";
 import { commitmentRoutes } from "./routes/commitments.js";
 import { commsRoutes } from "./routes/comms.js";
 import { paperclipRoutes } from "./routes/paperclip.js";
+import { vipContactsRoutes } from "./routes/vip-contacts.js";
 
 const PORT = parseInt(process.env.PORT || "3001", 10);
 const HOST = process.env.HOST || "0.0.0.0";
@@ -13,6 +14,7 @@ async function main() {
   // Run migrations on startup and seed mock data
   runMigrations();
   seedCommsItems();
+  seedVipContacts();
 
   const app = Fastify({ logger: true });
 
@@ -27,6 +29,7 @@ async function main() {
   await app.register(commitmentRoutes);
   await app.register(commsRoutes);
   await app.register(paperclipRoutes);
+  await app.register(vipContactsRoutes);
 
   // Graceful shutdown
   const shutdown = async () => {
