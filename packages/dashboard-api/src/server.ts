@@ -1,16 +1,18 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
-import { runMigrations } from "./db/migrate.js";
+import { runMigrations, seedCommsItems } from "./db/migrate.js";
 import { closeDb } from "./db/schema.js";
 import { commitmentRoutes } from "./routes/commitments.js";
+import { commsRoutes } from "./routes/comms.js";
 import { paperclipRoutes } from "./routes/paperclip.js";
 
 const PORT = parseInt(process.env.PORT || "3001", 10);
 const HOST = process.env.HOST || "0.0.0.0";
 
 async function main() {
-  // Run migrations on startup
+  // Run migrations on startup and seed mock data
   runMigrations();
+  seedCommsItems();
 
   const app = Fastify({ logger: true });
 
@@ -23,6 +25,7 @@ async function main() {
 
   // Register routes
   await app.register(commitmentRoutes);
+  await app.register(commsRoutes);
   await app.register(paperclipRoutes);
 
   // Graceful shutdown
